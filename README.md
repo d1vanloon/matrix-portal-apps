@@ -32,9 +32,21 @@ Optional `settings.toml` keys, all unused unless you set them:
 - `LATITUDE` and `LONGITUDE` skip IP geolocation
 - `WEATHER_CITY` overrides the displayed name
 - `WEATHER_UNITS` is `imperial` or `metric`
-- `BRIGHTNESS` is panel brightness (`40%`, `40`, or `0.4`). Default is 40%.
+- `BRIGHTNESS` is panel brightness (`50%`, `50`, or `0.5`). Default is 50%.
 
 HUB75 cannot PWM-dim. `shared/brightness.py` scales RGB colors. Deploy copies `shared/` onto the board with every app.
+
+## Baby monitor
+
+`baby_monitor` reads Huckleberry sleep and nursing sensors from Home Assistant, plus indoor and outdoor temperature entities.
+
+Required `settings.toml` keys:
+
+- `HASS_URL` and `HASS_TOKEN` for the Home Assistant REST API
+- `BABY_NAME` to build `sensor.{name}_sleep` and `sensor.{name}_nursing`
+- `TEMPERATURE_ENTITY` for the indoor temperature, displayed in Fahrenheit
+- `OUTSIDE_TEMPERATURE_ENTITY` for the outdoor temperature, displayed in Fahrenheit
+- `BRIGHTNESS` is panel brightness (`50%`, `50`, or `0.5`). Default is 50%.
 
 ## Shared board files
 
