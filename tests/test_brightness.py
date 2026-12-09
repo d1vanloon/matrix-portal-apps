@@ -8,12 +8,12 @@ import brightness
 
 class BrightnessTests(unittest.TestCase):
     def test_parse_percent_and_default(self):
-        self.assertEqual(brightness.parse(None), 0.4)
+        self.assertEqual(brightness.parse(None), 0.5)
         self.assertEqual(brightness.parse("40%"), 0.4)
         self.assertEqual(brightness.parse("40"), 0.4)
         self.assertEqual(brightness.parse("0.4"), 0.4)
         self.assertEqual(brightness.parse("100%"), 1.0)
-        self.assertEqual(brightness.parse("nope"), 0.4)
+        self.assertEqual(brightness.parse("nope"), 0.5)
 
     def test_from_settings_uses_brightness_key(self):
         values = {brightness.SETTING_NAME: "25%"}

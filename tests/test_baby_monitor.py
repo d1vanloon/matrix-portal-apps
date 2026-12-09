@@ -17,6 +17,14 @@ class BabyMonitorTests(unittest.TestCase):
         self.assertEqual(baby_monitor.status_from_entities("none", "active"), "Nursing")
         self.assertEqual(baby_monitor.status_from_entities("active", "paused"), "Nursing")
         self.assertEqual(baby_monitor.status_from_entities("none", "none"), "Awake")
+        self.assertEqual(baby_monitor.status_from_entities("unknown", "nursing"), "Nursing")
+        self.assertEqual(baby_monitor.status_from_entities("sleeping", "unavailable"), "Sleeping")
+
+    def test_unknown_status_when_inactivity_cannot_be_confirmed(self):
+        for state in (None, "", "unknown", "unavailable", "unexpected"):
+            with self.subTest(state=state):
+                self.assertEqual(baby_monitor.status_from_entities(state, "none"), "Unknown")
+                self.assertEqual(baby_monitor.status_from_entities("none", state), "Unknown")
 
     def test_status_text_fits_panel(self):
         self.assertEqual(baby_monitor.status_text("Sam", "Awake"), "Sam is Awake")
@@ -41,6 +49,14 @@ class BabyMonitorTests(unittest.TestCase):
         self.assertEqual(baby_monitor.temps_text(wide, outside), "i101F o68F")
         cold = {"state": "-10.2", "attributes": {"unit_of_measurement": "\xb0F"}}
         self.assertEqual(baby_monitor.temps_text(wide, cold), "i101 o-10")
+
+    def test_temps_text_preserves_each_available_reading(self):
+        usable = {"state": "22", "attributes": {"unit_of_measurement": "\xb0C"}}
+        for sensor in (None, {"state": "unavailable"}, {"state": "nan"}, {"state": "inf"}):
+            with self.subTest(sensor=sensor):
+                self.assertEqual(baby_monitor.temps_text(usable, sensor), "i72F o--")
+                self.assertEqual(baby_monitor.temps_text(sensor, usable), "i-- o72F")
+        self.assertEqual(baby_monitor.temps_text(None, None), "i-- o--")
 
     def test_parse_iso8601_matches_datetime(self):
         stamp = "2026-09-08T03:24:48.477000+00:00"
