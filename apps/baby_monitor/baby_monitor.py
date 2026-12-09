@@ -3,11 +3,13 @@
 AWAKE = "Awake"
 NURSING = "Nursing"
 SLEEPING = "Sleeping"
+UNKNOWN = "Unknown"
 
 STATUS_COLOR = {
     AWAKE: 0xFFCC33,
     NURSING: 0xFF77AA,
     SLEEPING: 0x6699FF,
+    UNKNOWN: 0xFFFFFF,
 }
 DURATION_COLOR = 0xFFFFFF
 TEMP_COLOR = 0x00FF88
@@ -64,10 +66,14 @@ def status_from_entities(sleep_state, nursing_state):
         return NURSING
     if sleep in ("active", "paused", "sleeping"):
         return SLEEPING
-    return AWAKE
+    if sleep == nursing == "none":
+        return AWAKE
+    return UNKNOWN
 
 
 def status_text(name, status):
+    if status == UNKNOWN:
+        return UNKNOWN
     name = "" if name is None else str(name).strip()
     full = "%s is %s" % (name, status)
     if len(full) <= 12:
@@ -123,19 +129,23 @@ def temp_text(state, unit=None):
     return "%dF" % fahrenheit(state, unit)
 
 
+def _temperature_reading(entity):
+    try:
+        state = (entity or {}).get("state")
+        return str(fahrenheit(state, _attr(entity, "unit_of_measurement")))
+    except (TypeError, ValueError, ArithmeticError, AttributeError):
+        return "--"
+
+
 def temps_text(inside_entity, outside_entity):
-    inside = fahrenheit(
-        (inside_entity or {}).get("state"),
-        _attr(inside_entity, "unit_of_measurement"),
-    )
-    outside = fahrenheit(
-        (outside_entity or {}).get("state"),
-        _attr(outside_entity, "unit_of_measurement"),
-    )
-    labeled = "i%dF o%dF" % (inside, outside)
+    inside = _temperature_reading(inside_entity)
+    outside = _temperature_reading(outside_entity)
+    inside_unit = "" if inside == "--" else "F"
+    outside_unit = "" if outside == "--" else "F"
+    labeled = "i%s%s o%s%s" % (inside, inside_unit, outside, outside_unit)
     if len(labeled) <= 10:
         return labeled
-    return "i%d o%d" % (inside, outside)
+    return "i%s o%s" % (inside, outside)
 
 
 def parse_iso8601(text):
@@ -200,6 +210,8 @@ def parse_http_date(text):
 
 
 def start_iso(status, sleep_entity, nursing_entity):
+    if status == UNKNOWN:
+        return None
     if status == NURSING:
         return _attr(nursing_entity, "current_start") or (nursing_entity or {}).get(
             "last_changed"
@@ -256,11 +268,17 @@ def _now_unix(sleep_entity, nursing_entity, inside_entity, outside_entity=None):
     for entity in entities:
         header = (entity or {}).get("_http_date")
         if header:
-            return parse_http_date(header)
+            try:
+                return parse_http_date(header)
+            except (ValueError, KeyError, TypeError, IndexError):
+                continue
     latest = None
     for entity in entities:
         stamp = (entity or {}).get("last_updated") or (entity or {}).get("last_changed")
-        unix = parse_iso8601(stamp) if stamp else None
+        try:
+            unix = parse_iso8601(stamp) if stamp else None
+        except (ValueError, TypeError, IndexError):
+            continue
         if unix is not None and (latest is None or unix > latest):
             latest = unix
     return latest

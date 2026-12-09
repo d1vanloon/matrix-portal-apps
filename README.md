@@ -44,9 +44,15 @@ Required `settings.toml` keys:
 
 - `HASS_URL` and `HASS_TOKEN` for the Home Assistant REST API
 - `BABY_NAME` to build `sensor.{name}_sleep` and `sensor.{name}_nursing`
+
+Optional `settings.toml` keys:
+
 - `TEMPERATURE_ENTITY` for the indoor temperature, displayed in Fahrenheit
 - `OUTSIDE_TEMPERATURE_ENTITY` for the outdoor temperature, displayed in Fahrenheit
 - `BRIGHTNESS` is panel brightness (`50%`, `50`, or `0.5`). Default is 50%.
+
+The panel displays `--` for an unavailable temperature. It displays `Unknown` when neither
+activity is confirmed and Home Assistant cannot confirm both sensors are inactive.
 
 ## Shared board files
 
