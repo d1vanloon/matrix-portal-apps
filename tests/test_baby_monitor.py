@@ -96,11 +96,14 @@ class BabyMonitorTests(unittest.TestCase):
         self.assertEqual(report["temp_text"], "i75F o68F")
         self.assertEqual(report["elapsed_text"], "1 hr 53 mins")
 
-    def test_awake_elapsed_uses_last_sleep_not_nursing(self):
+    def test_awake_elapsed_uses_backdated_sleep_end(self):
         sleep = {
             "state": "none",
-            "last_changed": "2026-09-08T03:24:48+00:00",
-            "attributes": {},
+            "last_changed": "2026-09-08T04:35:00+00:00",
+            "attributes": {
+                "previous_start": "2026-09-07T21:45:00-05:00",
+                "previous_duration": "PT39M48S",
+            },
             "_http_date": "Tue, 08 Sep 2026 05:18:18 GMT",
         }
         nursing = {
@@ -118,7 +121,26 @@ class BabyMonitorTests(unittest.TestCase):
         }
         report = baby_monitor.parse_report("Sam", sleep, nursing, inside, outside)
         self.assertEqual(report["status"], "Awake")
+        self.assertEqual(report["start_iso"], "2026-09-08T03:24:48+00:00")
         self.assertEqual(report["elapsed_text"], "1 hr 53 mins")
+
+    def test_awake_elapsed_is_unavailable_without_a_valid_sleep_end(self):
+        sleep = {
+            "state": "none",
+            "last_changed": "2026-09-08T04:35:00+00:00",
+        }
+        nursing = {"state": "none"}
+        for attributes in (
+            {},
+            {"previous_start": "2026-09-08T02:45:00+00:00"},
+            {"previous_start": "2026-09-08T02:45:00+00:00", "previous_duration": "PT"},
+            {"previous_start": "unknown", "previous_duration": "PT39M48S"},
+        ):
+            with self.subTest(attributes=attributes):
+                sleep["attributes"] = attributes
+                report = baby_monitor.parse_report("Sam", sleep, nursing, None)
+                self.assertEqual(report["status"], "Awake")
+                self.assertEqual(report["elapsed_text"], "--")
 
 
 if __name__ == "__main__":
