@@ -2,6 +2,7 @@ import contextlib
 import io
 import runpy
 import sys
+import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -74,7 +75,7 @@ def run_monitor(replies, until):
             return Response(reply)
 
     modules = {
-        "time": SimpleNamespace(monotonic=lambda: now, sleep=sleep),
+        "time": SimpleNamespace(monotonic=lambda: now, sleep=sleep, localtime=time.gmtime),
         "board": SimpleNamespace(NEOPIXEL=object()),
         "displayio": SimpleNamespace(Group=list),
         "terminalio": SimpleNamespace(FONT=object()),
@@ -113,7 +114,14 @@ def run_monitor(replies, until):
 
 def snapshot(sleep_state):
     return [
-        {"state": sleep_state, "last_changed": "2026-09-08T05:18:00Z"},
+        {
+            "state": sleep_state,
+            "last_changed": "2026-09-08T05:18:00Z",
+            "attributes": {
+                "previous_start": "2026-09-08T04:00:00Z",
+                "previous_duration": "PT1H17M30S",
+            },
+        },
         {"state": "none"},
         {"state": "75"},
         {"state": "68"},
@@ -135,7 +143,7 @@ class BabyMonitorNetworkTests(unittest.TestCase):
         self.assertEqual(result.frames[0], ("Baby", "Retrying", "Network"))
         self.assertEqual(result.frames[2], ("Sam Sleeping", "18 seconds", "i75F o68F"))
         self.assertEqual(result.frames[32], ("Sam Sleeping", "48 seconds", "Stale"))
-        self.assertEqual(result.frames[34], ("Sam is Awake", "18 seconds", "i75F o68F"))
+        self.assertEqual(result.frames[34], ("Sam is Awake", "48 seconds", "i75F o68F"))
         self.assertEqual(result.discards, [0, 32])
         self.assertEqual(result.closes.count(503), 1)
         self.assertTrue(all(timeout == 5 for _, _, timeout in result.requests))
@@ -164,7 +172,7 @@ class BabyMonitorNetworkTests(unittest.TestCase):
         )
         self.assertEqual(result.frames[30], ("Sam Nursing", "18 seconds", "i-- o68F"))
         self.assertEqual(result.frames[60], ("Unknown", "--", "i75F o--"))
-        self.assertEqual(result.frames[90], ("Sam is Awake", "18 seconds", "i75F o68F"))
+        self.assertEqual(result.frames[90], ("Sam is Awake", "48 seconds", "i75F o68F"))
         self.assertIn("Temperature unavailable: sensor.inside", result.log)
         self.assertIn("Temperature unavailable: sensor.outside returned HTTP 404", result.log)
         self.assertNotIn("VERIFY FAIL", result.log)

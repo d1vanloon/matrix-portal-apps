@@ -1,5 +1,8 @@
 """Parse Home Assistant Huckleberry and temperature payloads."""
 
+import re
+import time
+
 AWAKE = "Awake"
 NURSING = "Nursing"
 SLEEPING = "Sleeping"
@@ -13,6 +16,8 @@ STATUS_COLOR = {
 }
 DURATION_COLOR = 0xFFFFFF
 TEMP_COLOR = 0x00FF88
+
+_SLEEP_DURATION = re.compile(r"^P([0-9]+D)?(T([0-9]+H)?([0-9]+M)?([0-9]+S)?)?$")
 
 _MONTHS = {
     "Jan": 1,
@@ -209,6 +214,31 @@ def parse_http_date(text):
     return _unix_utc(year, month, day, hour, minute, second)
 
 
+def _previous_sleep_end_iso(sleep_entity):
+    start = _attr(sleep_entity, "previous_start")
+    duration = _attr(sleep_entity, "previous_duration")
+    if not start or not isinstance(duration, str):
+        return None
+
+    match = _SLEEP_DURATION.match(duration)
+    if match is None or duration == "P" or duration.endswith("T"):
+        return None
+
+    try:
+        seconds = 0
+        for group, scale in ((1, 86400), (3, 3600), (4, 60), (5, 1)):
+            part = match.group(group)
+            if part:
+                seconds += int(part[:-1]) * scale
+        end_unix = parse_iso8601(start) + seconds
+        # CircuitPython's localtime converts Unix timestamps in UTC.
+        utc_time = getattr(time, "gmtime", time.localtime)
+        end = utc_time(end_unix)
+    except (ValueError, TypeError, IndexError, OverflowError):
+        return None
+    return "%04d-%02d-%02dT%02d:%02d:%02d+00:00" % end[:6]
+
+
 def start_iso(status, sleep_entity, nursing_entity):
     if status == UNKNOWN:
         return None
@@ -220,7 +250,7 @@ def start_iso(status, sleep_entity, nursing_entity):
         return _attr(sleep_entity, "current_start") or (sleep_entity or {}).get(
             "last_changed"
         )
-    return (sleep_entity or {}).get("last_changed")
+    return _previous_sleep_end_iso(sleep_entity)
 
 
 def parse_report(
